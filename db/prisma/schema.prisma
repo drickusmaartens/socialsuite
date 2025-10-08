@@ -1,0 +1,137 @@
+
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../../app/node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  name      String?
+  role      UserRole @default(CLIENT)
+  clientId  String?
+  client    Client?  @relation(fields: [clientId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("users")
+}
+
+model Client {
+  id          String     @id @default(cuid())
+  name        String
+  email       String     @unique
+  isActive    Boolean    @default(true)
+  users       User[]
+  providers   Provider[]
+  messages    Message[]
+  mediaAssets MediaAsset[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@map("clients")
+}
+
+model Provider {
+  id           String        @id @default(cuid())
+  platform     Platform
+  providerId   String        // Facebook Page ID, etc.
+  name         String        // Page/Account name
+  accessToken  String?
+  refreshToken String?
+  expiresAt    DateTime?
+  isActive     Boolean       @default(true)
+  clientId     String
+  client       Client        @relation(fields: [clientId], references: [id])
+  messages     Message[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@unique([platform, providerId, clientId])
+  @@map("providers")
+}
+
+model Message {
+  id               String     @id @default(cuid())
+  externalId       String     // Platform-specific message ID
+  platform         Platform
+  type             MessageType
+  content          String
+  authorName       String
+  authorId         String?    // Platform user ID
+  isRead           Boolean    @default(false)
+  sentAt           DateTime
+  providerId       String
+  provider         Provider   @relation(fields: [providerId], references: [id])
+  clientId         String
+  client           Client     @relation(fields: [clientId], references: [id])
+  mediaAssets      MediaAsset[]
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  @@unique([platform, externalId])
+  @@map("messages")
+}
+
+model MediaAsset {
+  id            String    @id @default(cuid())
+  filename      String
+  originalUrl   String?
+  thumbnailUrl  String?
+  driveFileId   String?   // Google Drive file ID (Phase 2)
+  mediaType     MediaType
+  size          Int?
+  messageId     String?
+  message       Message?  @relation(fields: [messageId], references: [id])
+  clientId      String
+  client        Client    @relation(fields: [clientId], references: [id])
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@map("media_assets")
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  action    String
+  resource  String
+  userId    String?
+  details   String?
+  createdAt DateTime @default(now())
+
+  @@map("audit_logs")
+}
+
+enum UserRole {
+  ADMIN
+  CLIENT
+}
+
+enum Platform {
+  FACEBOOK
+  INSTAGRAM
+  GOOGLE_REVIEWS
+  TIKTOK
+}
+
+enum MessageType {
+  COMMENT
+  DIRECT_MESSAGE
+  REVIEW
+  MENTION
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+  DOCUMENT
+}
